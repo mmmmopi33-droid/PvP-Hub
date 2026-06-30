@@ -1,0 +1,68 @@
+-- โค้ดระบบ Boost Jump สำหรับนำไปใส่แยก
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local localPlayer = Players.LocalPlayer
+
+-- ค้นหาตัวแปรและแท็บเดิมจากสคริปต์หลัก (อ้างอิงชื่อตัวแปรเดิมของคุณ)
+-- หากรันแยกในไฟล์เดียวกัน สามารถใช้ตัวแปรที่มีอยู่แล้วได้เลย
+local sCharacter = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+local tHumanoid = sCharacter:WaitForChild("Humanoid")
+local uRootPart = sCharacter:WaitForChild("HumanoidRootPart")
+
+-- ตัวแปรควบคุมการทำงาน
+local boostJumpEnabled = false
+local boostJumpPower = 150
+local boostConnection
+
+-- สร้างเมนูในแท็บ Character (a1) และลงทะเบียน Config (D)
+-- *หมายเหตุ: หากนำไปรันแยกไฟล์แบบเดี่ยวๆ ต้องมั่นใจว่าตัวแปร a1 และ D ถูกประกาศไว้เป็น Global หรืออยู่ใน Scope ที่เข้าถึงได้
+if a1 and D then
+    local aBoostJump = a1:Toggle{
+        Title = "Boost Jump",
+        Default = false,
+        Callback = function(val)
+            boostJumpEnabled = val
+        end
+    }
+    D:Register("BoostJumpEnabled", aBoostJump)
+
+    local aBoostJumpPower = a1:Slider{
+        Title = "Boost Power",
+        Step = 5,
+        Value = {
+            Min = 50,
+            Max = 500,
+            Default = 150
+        },
+        Callback = function(val)
+            boostJumpPower = val
+        end
+    }
+    D:Register("BoostJumpPower", aBoostJumpPower)
+end
+
+-- ฟังก์ชันสำหรับผูกระบบตรวจจับการกระโดด
+local function setupBoostHook(character)
+    local hum = character:WaitForChild("Humanoid", 10)
+    local hrp = character:WaitForChild("HumanoidRootPart", 10)
+    
+    if hum and hrp then
+        if boostConnection then boostConnection:Disconnect() end
+        boostConnection = hum.Jumping:Connect(function(isActive)
+            if isActive and boostJumpEnabled and hrp then
+                -- เพิ่มแรงส่งในแนวตั้ง (แกน Y) ตามค่าที่ตั้งไว้ใน Slider
+                hrp.Velocity = Vector3.new(hrp.Velocity.X, boostJumpPower, hrp.Velocity.Z)
+            end
+        end)
+    end
+end
+
+-- เปิดใช้งานสำหรับตัวละครปัจจุบันทันที
+if sCharacter then
+    task.spawn(setupBoostHook, sCharacter)
+end
+
+-- ตรวจสอบและผูกระบบใหม่ทุกครั้งเมื่อตัวละครเกิดใหม่ (Respawn)
+localPlayer.CharacterAdded:Connect(function(newChar)
+    setupBoostHook(newChar)
+end)
